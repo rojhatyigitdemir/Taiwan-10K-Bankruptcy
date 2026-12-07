@@ -1,4 +1,4 @@
-# 🧭 From this project to LexAlpha
+# From this project to LexAlpha
 
 This repository started as my final project for Supervised Machine Learning at the University of Lucerne. I built it so that it can also become the first module of **LexAlpha**, a counterparty risk engine I am developing: a tool that tells a lender, an investor or a compliance team which counterparties are drifting towards default before it shows up in a court file.
 
