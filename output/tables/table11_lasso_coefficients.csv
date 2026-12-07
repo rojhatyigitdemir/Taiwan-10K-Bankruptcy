@@ -1,0 +1,3 @@
+term,estimate,penalty,label,direction
+net_income_to_total_assets,0.35176779050056134,0.03423597957607583,Net Income to Total Assets,lowers P(bankrupt)
+net_worth_assets,0.19001478043919195,0.03423597957607583,Net worth/Assets,lowers P(bankrupt)

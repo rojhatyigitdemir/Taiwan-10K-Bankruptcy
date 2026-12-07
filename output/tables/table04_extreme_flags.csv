@@ -1,0 +1,25 @@
+variable,label,n_extreme,share_extreme,bankrupt_rate_extreme,bankrupt_rate_other
+total_asset_growth_rate,Total Asset Growth Rate,6017,0.8823874468397126,0.03523350506897125,0.00997506234413965
+cash_turnover_rate,Cash Turnover Rate,4239,0.6216454025516938,0.04340646378862939,0.013953488372093023
+research_and_development_expense_rate,Research and development expense rate,4033,0.5914356943833406,0.029754525167369206,0.03589375448671931
+inventory_turnover_rate_times,Inventory Turnover Rate (times),2946,0.4320281566212055,0.04005431093007468,0.026336173508907823
+quick_asset_turnover_rate,Quick Asset Turnover Rate,2383,0.3494647308989588,0.04070499370541335,0.027727682596934176
+operating_expense_rate,Operating Expense Rate,2282,0.33465317495233904,0.029360210341805432,0.03372272426713688
+current_asset_turnover_rate,Current Asset Turnover Rate,1234,0.18096495087256195,0.04294975688816856,0.02990152193375112
+fixed_assets_turnover_frequency,Fixed Assets Turnover Frequency,1228,0.18008505645989148,0.06840390879478828,0.02432480772670363
+interest_bearing_debt_interest_rate,Interest-bearing debt interest rate,221,0.03240944420002933,0.00904977375565611,0.03304031524704456
+long_term_liability_to_current_assets,Long-term Liability to Current Assets,109,0.015984748496847046,0.01834862385321101,0.03248882265275708
+inventory_current_liability,Inventory/Current Liability,99,0.014518257809062912,0.030303030303030304,0.03229166666666667
+cash_current_liability,Cash/Current Liability,46,0.00674585716380701,0.32608695652173914,0.030267237560903586
+accounts_receivable_turnover,Accounts Receivable Turnover,22,0.0032262795131250918,0.045454545454545456,0.0322200971016625
+total_assets_to_gnp_price,Total assets to GNP price,20,0.002932981375568265,0.15,0.031916458302691575
+average_collection_days,Average Collection Days,18,0.0026396832380114386,0.05555555555555555,0.032201146890163214
+allocation_rate_per_person,Allocation rate per person,12,0.0017597888253409592,0.08333333333333333,0.03217276333186426
+quick_ratio,Quick Ratio,9,0.0013198416190057193,0.1111111111111111,0.032158590308370046
+total_debt_total_net_worth,Total debt/Total net worth,8,0.001173192550227306,0.125,0.0321538687417413
+revenue_per_share_yuan,Revenue Per Share (Yuan ¥),5,7.332453438920663e-4,0,0.03228646903434106
+quick_assets_current_liability,Quick Assets/Current Liability,3,4.399472063352398e-4,0,0.03227699530516432
+net_value_growth_rate,Net Value Growth Rate,2,2.932981375568265e-4,0.5,0.032125568431861526
+revenue_per_person,Revenue per person,2,2.932981375568265e-4,0.5,0.032125568431861526
+current_ratio,Current Ratio,1,1.4664906877841325e-4,0,0.03226752713405691
+fixed_assets_to_assets,Fixed Assets to Assets,1,1.4664906877841325e-4,1,0.03212085655617483

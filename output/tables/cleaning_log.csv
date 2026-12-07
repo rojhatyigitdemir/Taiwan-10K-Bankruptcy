@@ -1,0 +1,28 @@
+step,variable,detail
+constant: dropped,net_income_flag,single value in all firms
+exact duplicate: dropped,current_liability_to_liability,identical to current_liabilities_liability
+exact duplicate: dropped,current_liability_to_equity,identical to current_liabilities_equity
+extreme values -> NA + flag,operating_expense_rate,2282 values > 1 (33.5%); + log10 magnitude
+extreme values -> NA + flag,research_and_development_expense_rate,4033 values > 1 (59.1%); + log10 magnitude
+extreme values -> NA + flag,interest_bearing_debt_interest_rate,221 values > 1 (3.2%)
+extreme values -> NA + flag,revenue_per_share_yuan,5 values > 1 (0.1%)
+extreme values -> NA + flag,total_asset_growth_rate,6017 values > 1 (88.2%); + log10 magnitude
+extreme values -> NA + flag,net_value_growth_rate,2 values > 1 (0%)
+extreme values -> NA + flag,current_ratio,1 values > 1 (0%)
+extreme values -> NA + flag,quick_ratio,9 values > 1 (0.1%)
+extreme values -> NA + flag,total_debt_total_net_worth,8 values > 1 (0.1%)
+extreme values -> NA + flag,accounts_receivable_turnover,22 values > 1 (0.3%)
+extreme values -> NA + flag,average_collection_days,18 values > 1 (0.3%)
+extreme values -> NA + flag,inventory_turnover_rate_times,2946 values > 1 (43.2%); + log10 magnitude
+extreme values -> NA + flag,fixed_assets_turnover_frequency,1228 values > 1 (18%); + log10 magnitude
+extreme values -> NA + flag,revenue_per_person,2 values > 1 (0%)
+extreme values -> NA + flag,allocation_rate_per_person,12 values > 1 (0.2%)
+extreme values -> NA + flag,quick_assets_current_liability,3 values > 1 (0%)
+extreme values -> NA + flag,cash_current_liability,46 values > 1 (0.7%)
+extreme values -> NA + flag,inventory_current_liability,99 values > 1 (1.5%)
+extreme values -> NA + flag,long_term_liability_to_current_assets,109 values > 1 (1.6%)
+extreme values -> NA + flag,current_asset_turnover_rate,1234 values > 1 (18.1%); + log10 magnitude
+extreme values -> NA + flag,quick_asset_turnover_rate,2383 values > 1 (34.9%); + log10 magnitude
+extreme values -> NA + flag,cash_turnover_rate,4239 values > 1 (62.2%); + log10 magnitude
+extreme values -> NA + flag,fixed_assets_to_assets,1 values > 1 (0%)
+extreme values -> NA + flag,total_assets_to_gnp_price,20 values > 1 (0.3%)
