@@ -1,0 +1,15 @@
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+.DS_Store
+
+# generated, can be rebuilt with run_all.R
+data/processed/
+output/models/
+
+# Quarto render artefacts
+report/*_files/
+report/.quarto/
+slides/*_files/
+slides/.quarto/
