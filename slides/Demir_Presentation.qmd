@@ -1,0 +1,132 @@
+---
+title: "Predicting Corporate Bankruptcy from Financial Ratios"
+subtitle: "Supervised Machine Learning · University of Lucerne · 11 December 2026"
+author: "Rojhat Yiğit Demir"
+format:
+  revealjs:
+    slide-number: true
+    width: 1280
+    height: 720
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+library(dplyr); library(readr); library(knitr)
+tab <- \(name) read_csv(file.path("../output/tables", paste0(name, ".csv")), show_col_types = FALSE)
+fig <- \(name) file.path("../output/figures", paste0(name, ".png"))
+```
+
+<!-- 15-20 minutes: about 13 content slides, ~1.3 min each. Timing in brackets. -->
+
+## Why predict bankruptcy? {.smaller}
+
+<!-- [1.5 min] Topic intro (required by the brief): counterparty risk for lenders, investors and
+compliance; Altman (1968) Z-score as the classic linear approach; the two research questions. -->
+
+## The data: 6,819 Taiwanese firms, 95 ratios
+
+```{r}
+#| out-width: "60%"
+include_graphics(fig("fig01_outcome"))
+```
+
+<!-- [1 min] Source, period, definition of bankruptcy; 3.2% bankrupt; no year variable. -->
+
+## Data cleaning: a hidden scale problem
+
+```{r}
+tab("table04_extreme_flags") |> select(label, n_extreme, bankrupt_rate_extreme, bankrupt_rate_other) |>
+  slice_head(n = 6) |> kable(digits = 3)
+```
+
+<!-- [2 min] Constant + duplicate columns; 24 ratios mixed with values of 1e5-1e10;
+two-part encoding; the flags themselves predict bankruptcy. Good Q&A material. -->
+
+## What separates bankrupt firms?
+
+```{r}
+include_graphics(fig("fig03_key_ratios_boxplots"))
+```
+
+<!-- [1.5 min] Profitability and leverage; link to Liang et al. (2016). -->
+
+## Many ratios say the same thing
+
+```{r}
+#| out-width: "55%"
+include_graphics(fig("fig04_correlation_heatmap"))
+```
+
+<!-- [1 min] 28 pairs with |r| > 0.95 -> why Lasso and why a correlation filter for plain logit. -->
+
+## Validation design
+
+<!-- [1.5 min] Diagram: 70/30 stratified split -> 10-fold CV on training -> threshold on
+out-of-fold predictions -> one evaluation on the test set. Everything learned inside the folds. -->
+
+## Seven models, an ensemble and a baseline
+
+<!-- [1.5 min] One line each + what is tuned: logit, Lasso, tree, random forest, balanced RF,
+XGBoost (as in Lab 3), SVM; ensemble = average of RF, boosting and Lasso. Final-model rule fixed
+in advance: lowest cross-validated expected cost. -->
+
+## Accuracy is the wrong yardstick
+
+<!-- [1 min] "Always solvent" = 97% accuracy, 0% recall. Cost ratio 10:1; threshold chosen on
+training data only. -->
+
+```{r}
+#| out-width: "70%"
+include_graphics(fig("fig06_cost_curves"))
+```
+
+## Cross-validation results
+
+```{r}
+tab("table05_cv_summary") |> select(label, mean_roc_auc, std_err_roc_auc, mean_pr_auc) |> kable(digits = 3)
+```
+
+## Can we catch more bankruptcies?
+
+```{r}
+tab("table12_imbalance_experiments") |> select(label, method, exp_cost_mean, recall_mean, recall_at_10pct_mean) |>
+  kable(digits = 3)
+```
+
+<!-- [1.5 min] Balanced bootstrap, SMOTE and down-sampling inside the folds vs. simply moving the
+threshold. Link to van den Goorbergh et al. (2022). -->
+
+## Test-set results
+
+```{r}
+tab("table07_test_metrics") |> select(label, final, fn, fp, recall, precision, recall_at_10pct, roc_auc) |> kable(digits = 3)
+```
+
+<!-- [2 min] Translate into business terms: of 64 bankrupt test firms, how many are caught,
+and how many false alarms does that cost? -->
+
+## Are the differences real?
+
+```{r}
+#| out-width: "85%"
+include_graphics(fig("fig08_bootstrap_ci"))
+```
+
+## What drives the predictions?
+
+```{r}
+#| layout-ncol: 2
+include_graphics(c(fig("fig09_lasso_coefficients"), fig("fig10_rf_importance")))
+```
+
+## Conclusions and limitations
+
+<!-- [1.5 min] Answers to RQ1 and RQ2; limitations (no time split, one market, assumed cost ratio);
+next step: a counterparty risk engine (LexAlpha). -->
+
+## Thank you {.center}
+
+Questions?

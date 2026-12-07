@@ -1,0 +1,218 @@
+---
+title: "Predicting Corporate Bankruptcy from Financial Ratios"
+subtitle: "Regularized, Tree-Based and Kernel Classifiers Compared"
+author: "Rojhat Yiğit Demir"
+date: today
+format:
+  pdf:
+    toc: true
+    number-sections: true
+    fig-pos: "H"
+    geometry: margin=2.5cm
+    fontsize: 11pt
+execute:
+  echo: false
+  warning: false
+  message: false
+bibliography: references.bib
+---
+
+```{r setup}
+# The report only READS results produced by run_all.R; it does not refit models.
+library(dplyr)
+library(readr)
+library(knitr)
+tab <- \(name) read_csv(file.path("../output/tables", paste0(name, ".csv")), show_col_types = FALSE)
+fig <- \(name) file.path("../output/figures", paste0(name, ".png"))
+```
+
+<!-- Length target: 12-15 pages incl. figures (limit 5-20). Draft due 09.12.2026, final 10.01.2027. -->
+
+# Introduction
+
+<!-- TODO (0.5-1 page): why counterparty default prediction matters for lenders, investors
+and compliance; Altman (1968) as the linear benchmark; the two research questions from the proposal;
+one paragraph previewing the main result. -->
+
+# Data
+
+## Source and outcome
+
+<!-- TODO: UCI ID 572, Taiwan Economic Journal 1999-2009, bankruptcy defined by TWSE rules.
+6,819 firms, 95 ratios, 220 bankrupt (3.2%). No year variable -> no time-based split. -->
+
+```{r tbl-outcome}
+#| tbl-cap: "Distribution of the outcome"
+tab("table01_outcome") |> kable(digits = 3)
+```
+
+## Data cleaning
+
+<!-- TODO: explain the cleaning log: constant column, two exact duplicates, and the mixed-scale
+problem (24 ratios contain values of 1e5-1e10; no value between 1 and 583,000) with the
+two-part encoding (flag + NA + log magnitude). Point out that the flags carry signal (Table). -->
+
+```{r tbl-cleaning}
+#| tbl-cap: "Cleaning decisions"
+tab("cleaning_log") |> kable()
+```
+
+# Descriptive analysis
+
+```{r fig-outcome}
+#| fig-cap: "Outcome distribution"
+#| out-width: "55%"
+include_graphics(fig("fig01_outcome"))
+```
+
+```{r fig-univariate}
+#| fig-cap: "Univariate AUC of the 20 most separating ratios"
+include_graphics(fig("fig02_univariate_auc"))
+```
+
+```{r fig-boxplots}
+#| fig-cap: "Key ratios by class"
+include_graphics(fig("fig03_key_ratios_boxplots"))
+```
+
+```{r fig-correlation}
+#| fig-cap: "Correlation structure of the ratios"
+#| out-width: "75%"
+include_graphics(fig("fig04_correlation_heatmap"))
+```
+
+```{r tbl-flags}
+#| tbl-cap: "Extreme-value flags and bankruptcy rates (10 most frequent)"
+tab("table04_extreme_flags") |> select(-variable) |> slice_head(n = 10) |> kable(digits = 3)
+```
+
+<!-- TODO: interpret - profitability (ROA, EPS, net income/assets) and leverage (debt ratio,
+borrowing dependency) separate best, in line with Liang et al. (2016); blocks of near-duplicate
+ratios motivate Lasso; skewness motivates Yeo-Johnson for linear/kernel models. -->
+
+# Methods
+
+## Validation design
+
+<!-- TODO: stratified 70/30 split (4,773 / 2,046 firms; 156 / 64 bankrupt); stratified 10-fold CV
+on the training set, same folds for every model; recipes learned inside each fold. -->
+
+## Models
+
+<!-- TODO: one short paragraph each (ISLR notation): majority baseline; logistic regression
+(with correlation filter); Lasso logistic regression (lambda by CV, 1-SE rule); classification
+tree (cost-complexity pruning by CV); random forest (mtry, min_n by CV); balanced random forest
+(Chen, Liaw & Breiman 2004: each tree sees as many solvent as bankrupt firms); gradient boosting
+with XGBoost (trees, depth, learning rate by CV, as in Lab 3); SVM with radial kernel (cost, sigma
+by CV); ensemble = average probability of RF, boosting and Lasso, fixed in advance. State the grids. -->
+
+## Class imbalance and the decision threshold
+
+<!-- TODO: why accuracy is uninformative (97% for "always solvent"); threshold chosen on
+out-of-fold predictions to minimise expected cost with C_FN = 10, C_FP = 1; sensitivity for
+ratios 5 and 20. Final-model rule fixed in advance: lowest CV expected cost. Resampling
+(SMOTE, down-sampling, balanced bootstrap) tested only inside the training folds; cite
+van den Goorbergh et al. (2022): resampling distorts probabilities, threshold moving does the same job. -->
+
+## Evaluation
+
+<!-- TODO: recall, precision, F1, specificity, ROC-AUC, PR-AUC, expected cost, and recall in the
+riskiest 10% of firms (a fixed review budget); stratified bootstrap (2,000) for 95% CIs and paired
+differences vs. the final model. -->
+
+# Results
+
+## Cross-validation
+
+```{r tbl-cv}
+#| tbl-cap: "Cross-validated performance on the training set (mean and standard error)"
+tab("table05_cv_summary") |>
+  select(label, mean_roc_auc, std_err_roc_auc, mean_pr_auc, mean_mn_log_loss, hyperparameters) |>
+  kable(digits = 3)
+```
+
+## Decision metrics and the final model
+
+```{r tbl-cv-decision}
+#| tbl-cap: "Cross-validated decision metrics at each model's cost-based threshold (mean over 10 folds)"
+tab("table06b_cv_decision_metrics") |>
+  select(label, threshold, exp_cost_mean, exp_cost_se, recall_mean, precision_mean, recall_at_10pct_mean) |>
+  kable(digits = 3)
+```
+
+The final model, chosen by this table before the test set was used, is
+**`r readLines("../output/tables/final_model.txt")`**.
+
+## Does resampling help?
+
+```{r tbl-imbalance}
+#| tbl-cap: "Resampling inside the training folds (cross-validated)"
+tab("table12_imbalance_experiments") |>
+  select(label, method, exp_cost_mean, exp_cost_se, recall_mean, recall_at_10pct_mean, pr_auc_mean) |>
+  kable(digits = 3)
+```
+
+## Test set
+
+```{r tbl-test}
+#| tbl-cap: "Test-set performance at the cost-based threshold"
+tab("table07_test_metrics") |>
+  select(label, final, threshold, fn, fp, recall, precision, roc_auc, pr_auc, recall_at_10pct, exp_cost) |>
+  kable(digits = 3)
+```
+
+```{r fig-curves}
+#| fig-cap: "ROC and precision-recall curves on the test set"
+#| layout-ncol: 2
+include_graphics(c(fig("fig07a_roc_test"), fig("fig07b_pr_test")))
+```
+
+## How reliable are the differences?
+
+```{r fig-boot}
+#| fig-cap: "95% bootstrap intervals of the test-set metrics"
+include_graphics(fig("fig08_bootstrap_ci"))
+```
+
+```{r tbl-diff}
+#| tbl-cap: "Paired bootstrap differences against the reference model"
+tab("table10_bootstrap_differences") |>
+  filter(metric %in% c("roc_auc", "pr_auc", "recall", "recall_at_10pct", "exp_cost")) |>
+  kable(digits = 3)
+```
+
+## What drives the predictions?
+
+```{r fig-lasso}
+#| fig-cap: "Lasso coefficients"
+include_graphics(fig("fig09_lasso_coefficients"))
+```
+
+```{r fig-rf}
+#| fig-cap: "Variable importance: random forest (permutation) and boosting (gain)"
+#| layout-ncol: 2
+include_graphics(c(fig("fig10_rf_importance"), fig("fig10b_boost_importance")))
+```
+
+# Discussion and limitations
+
+<!-- TODO: answer RQ1 (non-linear vs linear) and RQ2 (rare class) using the CIs;
+the threshold trade-off in business terms (per 1,000 firms: how many bankruptcies caught,
+how many false alarms); limitations: no time dimension (look-ahead risk), one market and period,
+cost ratio is an assumption, mixed-scale values are a data-quality issue we cannot verify. -->
+
+# Conclusion
+
+<!-- TODO: 1 paragraph. -->
+
+# References {.unnumbered}
+
+::: {#refs}
+:::
+
+# Appendix {.unnumbered}
+
+```{r tbl-desc-all}
+#| tbl-cap: "Descriptive statistics of all ratios (sorted by univariate separation)"
+tab("table02_descriptives_all") |> select(label, median_bankrupt, median_solvent, auc) |> kable(digits = 3)
+```
