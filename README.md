@@ -8,10 +8,10 @@ This project predicts which listed Taiwanese firms will go bankrupt, using 95 fi
 
 Main results on the test set:
 
-- The final model, gradient boosting (XGBoost), catches 47 of 64 bankrupt firms (73%), with 167 false alarms among 1,982 solvent firms. I chose this model with cross-validation, before using the test set.
-- Boosting, random forest, balanced random forest and a simple ensemble perform about equally well. The differences between them are not statistically significant.
-- These tree-based models rank firms better than logistic regression, Lasso, SVM and a single decision tree.
-- A Lasso model with only two ratios (net income to total assets and net worth to assets) still reaches a ROC-AUC of 0.91.
+- The final model, gradient boosting (XGBoost), catches 52 of 64 bankrupt firms (81%) on the test set, with 183 false alarms among 1,982 solvent firms. In other words, reviewing about 11% of all firms finds four out of five future bankruptcies. I chose this model with cross-validation, before using the test set.
+- Boosting and random forest perform about equally well in cross-validation; the difference between them is much smaller than one standard error.
+- Both have a lower expected cost than logistic regression, Lasso, SVM and a single decision tree.
+- A Lasso model with only two ratios (net income to total assets and net worth to assets) still reaches a cross-validated ROC-AUC of 0.92.
 
 ## Research questions
 
@@ -29,34 +29,47 @@ The data come from the [UCI Machine Learning Repository](https://doi.org/10.2443
 - Stratified 70/30 split: 4,773 training firms (156 bankrupt) and 2,046 test firms (64 bankrupt).
 - Stratified 10-fold cross-validation on the training set, with the same folds for all models.
 - All preprocessing steps (imputation, transformation, scaling) are learned inside each fold to avoid data leakage.
-- Models: logistic regression, Lasso, classification tree, random forest, balanced random forest, XGBoost, SVM with a radial kernel, and an ensemble (the mean probability of random forest, XGBoost and Lasso). A majority-class model is the baseline.
+- Models: logistic regression, Lasso, classification tree, random forest, XGBoost and an SVM with a radial kernel. A majority-class model is the baseline.
 - **Decision threshold.** I assume that a missed bankruptcy costs 10 times more than a false alarm. For each model, I chose the threshold that minimises this expected cost on the cross-validation predictions. I also report results for cost ratios of 5:1 and 20:1.
-- **Final model.** The final model is the one with the lowest cross-validated expected cost. I set this rule before looking at the test set, and I used the test set only once.
-- **Uncertainty.** I report 95% confidence intervals from 2,000 stratified bootstrap samples of the test set.
+- **Model comparison and final model.** All models are compared with cross-validation. The final model is the one with the lowest cross-validated expected cost. I set this rule before looking at the test set, and the test set is used only to evaluate this one model.
+- **Uncertainty and calibration.** For the final model I report 95% intervals from 2,000 stratified bootstrap samples of the test set, the Brier score and a calibration plot.
 
 ## Results
 
-| Model | Bankruptcies caught (of 64) | False alarms (of 1,982) | ROC-AUC | PR-AUC |
+Cross-validation on the training set (mean over 10 folds):
+
+| Model | Expected cost per firm (± 1 SE) | Bankruptcies caught | ROC-AUC | PR-AUC |
 | :--- | :---: | :---: | :---: | :---: |
-| XGBoost (final model) | 47 | 167 | 0.941 | 0.460 |
-| Ensemble | 43 | 114 | 0.945 | 0.400 |
-| Random forest | 42 | 111 | 0.939 | 0.415 |
-| Balanced random forest | 39 | 106 | 0.942 | 0.426 |
-| Lasso (2 ratios) | 52 | 271 | 0.911 | 0.268 |
-| SVM | 41 | 167 | 0.856 | 0.228 |
-| Logistic regression | 31 | 62 | 0.870 | 0.258 |
-| Classification tree | 39 | 240 | 0.762 | 0.278 |
+| XGBoost (final model) | 0.136 ± 0.018 | 83% | 0.940 | 0.451 |
+| Random forest | 0.140 ± 0.018 | 72% | 0.933 | 0.426 |
+| Logistic regression | 0.168 ± 0.022 | 57% | 0.878 | 0.377 |
+| SVM | 0.175 ± 0.013 | 66% | 0.901 | 0.350 |
+| Lasso (2 ratios) | 0.186 ± 0.018 | 68% | 0.922 | 0.327 |
+| Classification tree | 0.199 ± 0.015 | 61% | 0.785 | 0.315 |
+| Baseline (no firm flagged) | 0.327 | 0% | 0.500 | 0.033 |
 
-![Test-set performance with bootstrap intervals](output/figures/fig08_bootstrap_ci.png)
+![Cross-validated comparison](output/figures/fig06_cv_comparison.png)
 
-**Does resampling help?** I also tested SMOTE and down-sampling, applied only inside the training folds. Neither lowered the expected cost by more than one standard error. They mainly increased the predicted probabilities, so a higher threshold was needed afterwards. This agrees with van den Goorbergh et al. (2022) and Carriero et al. (2025). Changing the threshold on the original data gives the same benefit and keeps the probabilities interpretable.
+Final model on the test set (used once), with 95% bootstrap intervals:
+
+| Measure | Value | 95% interval |
+| :--- | :---: | :---: |
+| Bankruptcies caught | 52 of 64 (81%) | 72% to 91% |
+| Precision | 0.22 | 0.19 to 0.26 |
+| ROC-AUC | 0.942 | 0.918 to 0.964 |
+| PR-AUC | 0.462 | 0.349 to 0.579 |
+| Brier score | 0.022 (base-rate model: 0.030) | 0.019 to 0.025 |
+
+The predicted probabilities are well calibrated for the riskiest firms but too low for moderately risky firms. This is why the cost-minimising threshold (0.045) is lower than the theoretical value of 0.09.
+
+**Does resampling help?** I also tested SMOTE and down-sampling, applied only inside the training folds. Neither lowered the expected cost by more than one standard error. They mainly increased the predicted probabilities, so a higher threshold was needed afterwards. This agrees with Elkan (2001) and van den Goorbergh et al. (2022). Changing the threshold on the original data gives the same benefit and keeps the probabilities interpretable.
 
 **Important predictors.** The models rely mostly on profitability (persistent EPS, net income to total assets), growth (net value growth), leverage (borrowing dependency) and liquidity (quick ratio). This is in line with Altman (1968) and Liang et al. (2016).
 
 ## Conclusions
 
-1. Tree-based models rank firms better than linear models, but the data cannot separate the best tree-based models from each other.
-2. The number of bankruptcies caught depends more on the cost ratio than on the algorithm. With a 20:1 cost ratio, even the random forest catches 50 of 64 bankrupt firms. The model mainly decides how many false alarms are needed to reach that number.
+1. Boosting and random forest beat the linear models, the SVM and a single tree, in line with Barboza et al. (2017). The data cannot separate boosting from random forest.
+2. The number of bankruptcies caught depends strongly on the cost ratio. For the final model, a 5:1 ratio catches 36 of 64 bankrupt firms, 10:1 catches 52 and 20:1 catches 54. Choosing the cost ratio is a business decision that matters as much as choosing the algorithm.
 
 ## Limitations
 
@@ -87,8 +100,10 @@ LEXALPHA.md   how this project continues
 ## References
 
 - Altman, E. I. (1968). Financial ratios, discriminant analysis and the prediction of corporate bankruptcy. *Journal of Finance*, 23(4), 589–609.
-- Carriero, A., et al. (2025). The harms of class imbalance corrections for machine learning based prediction models: A simulation study. *Statistics in Medicine*, 44(3–4).
-- Chen, C., Liaw, A., & Breiman, L. (2004). *Using random forest to learn imbalanced data* (Technical Report 666). UC Berkeley.
+- Elkan, C. (2001). The foundations of cost-sensitive learning. In *Proceedings of IJCAI 2001* (pp. 973–978).
+- Barboza, F., Kimura, H., & Altman, E. (2017). Machine learning models and bankruptcy prediction. *Expert Systems with Applications*, 83, 405–417.
 - James, G., Witten, D., Hastie, T., & Tibshirani, R. (2021). *An Introduction to Statistical Learning with Applications in R* (2nd ed.). Springer.
 - Liang, D., Lu, C.-C., Tsai, C.-F., & Shih, G.-A. (2016). Financial ratios and corporate governance indicators in bankruptcy prediction: A comprehensive study. *European Journal of Operational Research*, 252(2), 561–572.
+- Ohlson, J. A. (1980). Financial ratios and the probabilistic prediction of bankruptcy. *Journal of Accounting Research*, 18(1), 109–131.
+- Saito, T., & Rehmsmeier, M. (2015). The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets. *PLOS ONE*, 10(3), e0118432.
 - van den Goorbergh, R., van Smeden, M., Timmerman, D., & Van Calster, B. (2022). The harm of class imbalance corrections for risk prediction models. *JAMIA*, 29(9), 1525–1534.
