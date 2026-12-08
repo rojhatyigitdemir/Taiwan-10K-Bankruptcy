@@ -102,31 +102,51 @@ Figure 4 shows a second feature of the data. Many ratios measure almost the same
 
 ## Validation design
 
-<!-- TODO: stratified 70/30 split (4,773 / 2,046 firms; 156 / 64 bankrupt); stratified 10-fold CV
-on the training set, same folds for every model; recipes learned inside each fold. -->
+I follow the workflow of the course and of @james2021. First, I split the data into a training set (70%) and a test set (30%). The split is stratified by the outcome, so both sets have the same share of bankrupt firms: 4,773 training firms (156 bankrupt) and 2,046 test firms (64 bankrupt). The test set is used only once, at the very end.
+
+All model choices are made with stratified 10-fold cross-validation (CV) on the training set. Every model uses the same ten folds, so differences between models are not caused by different random splits. Each preprocessing step that is estimated from data is part of a `recipes` pipeline and is learned inside each fold. This includes the medians used for imputation, the Yeo-Johnson parameters and the means and standard deviations used for standardisation. The assessment fold therefore never influences its own preprocessing.
 
 ## Models
 
-<!-- TODO: one short paragraph each (ISLR notation): majority baseline; logistic regression
-(with correlation filter); Lasso logistic regression (lambda by CV, 1-SE rule); classification
-tree (cost-complexity pruning by CV); random forest (mtry, min_n by CV); balanced random forest
-(Chen, Liaw & Breiman 2004: each tree sees as many solvent as bankrupt firms); gradient boosting
-with XGBoost (trees, depth, learning rate by CV, as in Lab 3); SVM with radial kernel (cost, sigma
-by CV); ensemble = average probability of RF, boosting and Lasso, fixed in advance. State the grids. -->
+I estimate seven models and compare them with a majority-class baseline that always predicts "solvent". All models are fitted with the `tidymodels` framework.
+
+- **Logistic regression** models the log-odds of bankruptcy as a linear function of the predictors and is estimated by maximum likelihood. It is the interpretable benchmark in the tradition of Altman's linear approach. Because many ratios are almost identical, I first remove one ratio from each pair with a correlation above 0.9.
+- **Lasso logistic regression** adds the penalty $\lambda \sum_j |\beta_j|$ to the negative log-likelihood. The penalty shrinks coefficients and sets some of them exactly to zero, so the Lasso also selects variables. I choose $\lambda$ from 30 values between $10^{-4}$ and $10^{-0.5}$ with the one-standard-error rule: the largest $\lambda$ whose CV performance is within one standard error of the best.
+- A **classification tree** splits the predictor space into rectangles. I grow a large tree and prune it with cost-complexity pruning. The pruning parameter $\alpha$ is chosen by CV, again with the one-standard-error rule.
+- A **random forest** averages many trees grown on bootstrap samples. At each split, only a random subset of `mtry` predictors is considered, which makes the trees less correlated [@james2021]. I tune `mtry` and the minimum node size.
+- A **balanced random forest** [@chen2004] grows each tree on a bootstrap sample that contains equally many bankrupt and solvent firms. The rare class therefore appears much more often in each tree.
+- **Gradient boosting** (XGBoost) grows small trees one after another, each one fitted to the errors of the previous trees. I tune the number of trees, the tree depth and the learning rate.
+- A **support vector machine** with a radial kernel separates the classes with a flexible boundary. I tune the cost parameter and the kernel width $\sigma$.
+
+Finally, an **ensemble** averages the predicted probabilities of the random forest, boosting and the Lasso. I chose these three members in advance because they come from different model families. The ensemble has no extra parameters.
+
+For tuning I use the cross-validated ROC-AUC, which does not depend on a classification threshold. The tree-based models use the predictors as they are. The Lasso, the logistic regression and the SVM use standardised predictors after a Yeo-Johnson transformation, because these methods are sensitive to the scale and skewness of the predictors.
 
 ## Class imbalance and the decision threshold
 
-<!-- TODO: why accuracy is uninformative (97% for "always solvent"); threshold chosen on
-out-of-fold predictions to minimise expected cost with C_FN = 10, C_FP = 1; sensitivity for
-ratios 5 and 20. Final-model rule fixed in advance: lowest CV expected cost. Resampling
-(SMOTE, down-sampling, balanced bootstrap) tested only inside the training folds; cite
-van den Goorbergh et al. (2022): resampling distorts probabilities, threshold moving does the same job. -->
+With 3.2% bankrupt firms, accuracy is not informative: a model that never predicts bankruptcy is correct for 96.8% of firms. More importantly, the two types of error have different consequences. A lender who misses a bankruptcy loses a large part of the loan. A false alarm only causes an unnecessary review of a healthy firm. I therefore assume that a false negative (a missed bankruptcy) costs 10 and a false positive (a false alarm) costs 1, and I evaluate the models by their expected cost per firm:
+
+$$\text{Expected cost} = \frac{10 \cdot FN + 1 \cdot FP}{n}.$$
+
+If the predicted probabilities were perfectly calibrated, the cost-minimising rule would be to flag a firm when its probability of bankruptcy exceeds $1/(1+10) \approx 0.09$ [@elkan2001]. Since the probabilities of flexible models are often not well calibrated, I estimate the threshold from the data instead. For each model, I take its cross-validated (out-of-fold) predictions on the training set and choose the threshold between 0.01 and 0.99 that minimises the expected cost. The test set is not used for this step. Because the 10:1 ratio is an assumption, I repeat the analysis with ratios of 5:1 and 20:1.
+
+I do not resample the data in the main analysis. Resampling methods such as SMOTE change the class balance of the training data and distort the predicted probabilities, while moving the threshold reaches the same goal without this side effect [@elkan2001; @goorbergh2022]. As a robustness check, I apply SMOTE and down-sampling to the random forest and to boosting, but only inside the training part of each fold. The assessment folds keep the true share of bankrupt firms.
+
+**Final model.** Before using the test set, I fixed one rule for choosing the final model: the model with the lowest cross-validated expected cost at its own threshold.
 
 ## Evaluation
 
-<!-- TODO: recall, precision, F1, specificity, ROC-AUC, PR-AUC, expected cost, and recall in the
-riskiest 10% of firms (a fixed review budget); stratified bootstrap (2,000) for 95% CIs and paired
-differences vs. the final model. -->
+For each model I report the following measures:
+
+- recall (the share of bankrupt firms that are detected);
+- precision (the share of flagged firms that really go bankrupt);
+- specificity;
+- the expected cost;
+- the area under the ROC curve (ROC-AUC).
+
+With strong class imbalance the ROC curve can look good even when many flagged firms are false alarms. I therefore also report the area under the precision-recall curve (PR-AUC), which is more informative in this setting [@saito2015]. A model without skill has a PR-AUC equal to the share of bankrupt firms (0.03). Finally, I report the share of bankrupt firms among the 10% of firms with the highest predicted risk. This measure answers a practical question: if a credit team can only review one firm in ten, how many future bankruptcies are on its list?
+
+The test set contains only 64 bankrupt firms, so test results are uncertain. I quantify this uncertainty with 2,000 stratified bootstrap samples of the test set, which resample bankrupt and solvent firms separately. For each sample, I recompute all measures with the thresholds fixed. I report 95% percentile intervals and paired differences between the final model and every other model.
 
 # Results
 
