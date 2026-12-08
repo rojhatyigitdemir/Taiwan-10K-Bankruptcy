@@ -6,7 +6,6 @@
 #         output/figures/fig12_imbalance_experiments.png
 # Random forest and boosting are refitted on the SAME CV folds with their
 # tuned hyperparameters, once with SMOTE and once with down-sampling.
-# (The balanced random forest in 04 is the third resampling variant.)
 # Lasso is left out: with SMOTE the synthetic points make the classes almost
 # separable and glmnet stops converging, which is itself a warning sign.
 # The themis steps only change the analysis part of each fold; assessment
@@ -44,7 +43,6 @@ decision_metrics <- function(p) {
 
 results <- bind_rows(
   map_dfr(MODELS, \(m) decision_metrics(cv$oof_preds[[m]]) |> mutate(model = m, method = "none")),
-  decision_metrics(cv$oof_preds$rf_bal) |> mutate(model = "rf", method = "balanced bootstrap"),
   experiment |>
     mutate(metrics = map(res, \(r) decision_metrics(collect_predictions(r) |>
                                                       select(id, .row, truth = bankrupt, .pred_bankrupt)))) |>
@@ -56,7 +54,7 @@ print(results |> select(label, method, exp_cost_mean, exp_cost_se, recall_mean, 
 save_table(results, "table12_imbalance_experiments")
 
 p <- results |>
-  mutate(method = factor(method, levels = c("none", "balanced bootstrap", "down", "smote"))) |>
+  mutate(method = factor(method, levels = c("none", "down", "smote"))) |>
   ggplot(aes(method, exp_cost_mean, color = method)) +
   geom_pointrange(aes(ymin = exp_cost_mean - exp_cost_se, ymax = exp_cost_mean + exp_cost_se)) +
   facet_wrap(~ label, scales = "free_x") +

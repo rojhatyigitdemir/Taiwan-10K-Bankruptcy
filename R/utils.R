@@ -18,7 +18,7 @@ classify <- function(prob, threshold) {
 
 # Expected misclassification cost per firm for a grid of thresholds
 cost_curve <- function(truth, prob, c_fn = COST_FN, c_fp = COST_FP,
-                       thresholds = seq(0.01, 0.99, by = 0.01)) {
+                       thresholds = seq(0.005, 0.995, by = 0.005)) {
   pos <- truth == "bankrupt"
   tibble(threshold = thresholds) |>
     mutate(
@@ -64,9 +64,10 @@ eval_metrics <- function(truth, prob, threshold, c_fn = COST_FN, c_fp = COST_FP)
   fp <- sum(d$truth == "solvent"  & d$.pred_class == "bankrupt")
   out |>
     select(metric = .metric, estimate = .estimate) |>
-    bind_rows(tibble(metric = c("exp_cost", "fn", "fp", "recall_at_10pct"),
+    bind_rows(tibble(metric = c("exp_cost", "fn", "fp", "recall_at_10pct", "brier"),
                      estimate = c((c_fn * fn + c_fp * fp) / nrow(d), fn, fp,
-                                  recall_at_alert_rate(truth, prob)))) |>
+                                  recall_at_alert_rate(truth, prob),
+                                  mean((prob - (truth == "bankrupt"))^2)))) |>
     pivot_wider(names_from = metric, values_from = estimate)
 }
 
@@ -87,10 +88,8 @@ MODEL_LABELS <- c(
   lasso    = "Lasso logistic regression",
   tree     = "Classification tree",
   rf       = "Random forest",
-  rf_bal   = "Balanced random forest",
   boost    = "Gradient boosting (XGBoost)",
-  svm      = "SVM (radial kernel)",
-  ensemble = "Ensemble (RF + boosting + Lasso)"
+  svm      = "SVM (radial kernel)"
 )
 
 # Wrap long labels for plot facets (base R, no stringr needed)

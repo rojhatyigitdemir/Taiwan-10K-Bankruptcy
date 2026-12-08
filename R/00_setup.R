@@ -7,7 +7,7 @@
 # tidymodels : recipes, parsnip, rsample, tune, workflows, yardstick (as in Lab 3)
 # glmnet     : Lasso logistic regression
 # rpart      : classification tree      | rpart.plot : drawing the tree
-# ranger     : random forest (also the class-balanced version)
+# ranger     : random forest
 # xgboost    : gradient boosting
 # kernlab    : support vector machine with radial kernel
 # themis     : SMOTE / down-sampling inside the training folds (robustness check)

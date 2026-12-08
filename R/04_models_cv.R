@@ -11,8 +11,8 @@ folds <- s$folds
 rec   <- s$recipes
 
 # Tuning metric: ROC-AUC (stable with ~15 bankrupt firms per fold).
-# PR-AUC and log-loss are recorded for the report.
-cv_metrics <- metric_set(roc_auc, pr_auc, mn_log_loss)
+# PR-AUC, log-loss and the Brier score are recorded for the report.
+cv_metrics <- metric_set(roc_auc, pr_auc, mn_log_loss, brier_class)
 ctrl_grid  <- control_grid(save_pred = TRUE, verbose = FALSE)
 ctrl_res   <- control_resamples(save_pred = TRUE, verbose = FALSE)
 
@@ -35,27 +35,17 @@ rf_spec <- rand_forest(mtry = tune(), min_n = tune(), trees = if (QUICK) 300 els
 rf_grid <- if (QUICK) expand_grid(mtry = c(10, 30), min_n = 10) else
   expand_grid(mtry = c(3, 5, 10, 20), min_n = c(10, 25, 50))  # first run chose mtry = 5, min_n = 25 (grid edge)
 
-# Balanced random forest (Chen, Liaw & Breiman 2004): every tree is grown on a
-# bootstrap sample with as many solvent as bankrupt firms, so the trees see the
-# rare class much more often. ranger's class-wise sample.fraction does this
-# (order = factor levels: bankrupt, solvent). Probabilities are no longer
-# calibrated, but the threshold is chosen on out-of-fold predictions anyway.
-share_bankrupt <- mean(s$train$bankrupt == "bankrupt")
-rf_bal_spec <- rand_forest(mtry = tune(), min_n = tune(), trees = if (QUICK) 500 else 1000) |>
-  set_engine("ranger", importance = "permutation", replace = TRUE,
-             sample.fraction = !!c(share_bankrupt, share_bankrupt)) |>
-  set_mode("classification")
-rf_bal_grid <- if (QUICK) expand_grid(mtry = 10, min_n = c(1, 5)) else
-  expand_grid(mtry = c(3, 5, 10, 20), min_n = c(1, 5))
-
 # Gradient boosting with XGBoost, set up as in Lab 3 (nthread = 1 for
 # reproducible results; each tree uses a random 80% of the rows)
 boost_spec <- boost_tree(trees = tune(), tree_depth = tune(), learn_rate = tune(),
                          min_n = 5, sample_size = 0.8) |>
   set_engine("xgboost", nthread = 1) |>
   set_mode("classification")
+# A first run chose the smallest values of trees and learn_rate (grid edge),
+# so the grid now goes further down in both.
 boost_grid <- if (QUICK) expand_grid(trees = 300, tree_depth = c(2, 4), learn_rate = 0.1) else
-  expand_grid(trees = c(300, 600), tree_depth = c(2, 4, 6), learn_rate = c(0.03, 0.1))
+  expand_grid(trees = c(100, 300, 600, 1000), tree_depth = c(2, 4, 6),
+              learn_rate = c(0.01, 0.03, 0.1))
 
 # SVM: parsnip turns on kernlab's probability model, so we get probabilities
 svm_spec <- svm_rbf(cost = tune(), rbf_sigma = tune()) |>
@@ -70,11 +60,10 @@ wfs <- list(
   lasso    = workflow(rec$scaled, lasso_spec),
   tree     = workflow(rec$tree,   tree_spec),
   rf       = workflow(rec$tree,   rf_spec),
-  rf_bal   = workflow(rec$tree,   rf_bal_spec),
   boost    = workflow(rec$tree,   boost_spec),
   svm      = workflow(rec$scaled, svm_spec)
 )
-grids <- list(lasso = lambda_grid, tree = tree_grid, rf = rf_grid, rf_bal = rf_bal_grid,
+grids <- list(lasso = lambda_grid, tree = tree_grid, rf = rf_grid,
               boost = boost_grid, svm = svm_grid)
 
 # ---- 3. Cross-validation / tuning ----
@@ -94,12 +83,11 @@ for (m in names(wfs)) {
 
 # ---- 4. Choose the hyperparameters ----
 # Lasso and tree: one-standard-error rule (simplest model within 1 SE of the
-# best), as in the lecture. Ensembles and SVM: best mean ROC-AUC.
+# best), as in the lecture. Random forest, boosting and SVM: best mean ROC-AUC.
 best <- list(
   lasso  = select_by_one_std_err(tune_results$lasso, desc(penalty), metric = "roc_auc"),
   tree   = select_by_one_std_err(tune_results$tree, desc(cost_complexity), metric = "roc_auc"),
   rf     = select_best(tune_results$rf,     metric = "roc_auc"),
-  rf_bal = select_best(tune_results$rf_bal, metric = "roc_auc"),
   boost  = select_best(tune_results$boost,  metric = "roc_auc"),
   svm    = select_best(tune_results$svm,    metric = "roc_auc")
 )
