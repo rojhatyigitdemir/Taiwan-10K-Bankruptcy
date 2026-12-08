@@ -30,16 +30,24 @@ fig <- \(name) file.path("../output/figures", paste0(name, ".png"))
 
 # Introduction
 
-<!-- TODO (0.5-1 page): why counterparty default prediction matters for lenders, investors
-and compliance; Altman (1968) as the linear benchmark; the two research questions from the proposal;
-one paragraph previewing the main result. -->
+Lenders, investors and compliance teams need to know early which of their counterparties may become insolvent. When a firm files for bankruptcy, creditors usually lose a large part of their claim, and the warning signs were often visible in the firm's financial statements years before. Predicting bankruptcy from financial ratios is therefore a classic problem in finance. @altman1968 showed that a linear combination of five ratios separates bankrupt and solvent firms well. His Z-score is still the reference point for linear models in this field.
+
+Modern machine learning offers more flexible models, such as random forests, gradient boosting and support vector machines. These models can capture non-linear relationships and interactions between ratios. However, bankruptcy data have a special feature: bankrupt firms are rare. In the data used here, only 3.2% of firms went bankrupt. A model that always predicts "solvent" is 97% accurate but useless, because it never detects a bankruptcy. The way we evaluate models therefore matters as much as the choice of model.
+
+This paper asks two research questions:
+
+1. Do flexible non-linear models predict bankruptcy better than linear models in the tradition of @altman1968?
+2. How do the answers change when the rare bankrupt firms are the cases that matter most, that is, when a missed bankruptcy costs much more than a false alarm?
+
+I compare eight models on 6,819 Taiwanese firms. Gradient boosting has the lowest cross-validated expected cost and is chosen as the final model. On the test set it detects 47 of 64 bankrupt firms. Tree-based models rank firms clearly better than linear models, but the differences among the best tree-based models are not statistically significant. The number of bankruptcies detected depends more on the assumed cost of a missed bankruptcy than on the algorithm.
 
 # Data
 
 ## Source and outcome
 
-<!-- TODO: UCI ID 572, Taiwan Economic Journal 1999-2009, bankruptcy defined by TWSE rules.
-6,819 firms, 95 ratios, 220 bankrupt (3.2%). No year variable -> no time-based split. -->
+I use the Taiwanese Bankruptcy Prediction data set from the UCI Machine Learning Repository [@uci572]. The data were collected from the Taiwan Economic Journal for the years 1999 to 2009. A firm counts as bankrupt according to the business regulations of the Taiwan Stock Exchange. The data contain 6,819 firms, a binary outcome and 95 predictors. The predictors are financial ratios that describe profitability, leverage, liquidity, cash flow, turnover and growth. Most ratios are normalised to the interval from 0 to 1. @liang2016 use data of the same origin and find that solvency and profitability ratios are the most important predictors.
+
+Only 220 firms (3.2%) are bankrupt (Table 1). The data contain no year variable, so it is not possible to train on early years and test on later years. I discuss this limitation in Section 6.
 
 ```{r tbl-outcome}
 #| tbl-cap: "Distribution of the outcome"
@@ -48,9 +56,9 @@ tab("table01_outcome") |> kable(digits = 3)
 
 ## Data cleaning
 
-<!-- TODO: explain the cleaning log: constant column, two exact duplicates, and the mixed-scale
-problem (24 ratios contain values of 1e5-1e10; no value between 1 and 583,000) with the
-two-part encoding (flag + NA + log magnitude). Point out that the flags carry signal (Table). -->
+The data have no missing values and no duplicated rows. A closer inspection, however, revealed three problems (Table 2). First, the variable *Net Income Flag* has the same value for all firms, so I removed it. Second, two pairs of columns are identical under different names, so I kept one column of each pair.
+
+Third, and most important, 24 ratio columns mix two scales. Most values lie between 0 and 1, but some are between 583,000 and 10^10, and no value lies in between. In *Total Asset Growth Rate*, 88% of firms have such a large value. These values cannot be true ratios, but they are not random either. Firms with a large value in *Total Asset Growth Rate* went bankrupt at a rate of 3.5%, compared to 1.0% for the other firms (Table 4). Deleting these values would therefore remove useful information. I used a two-part encoding instead. For each affected ratio, a binary flag marks the large values. The large value itself is set to missing and later replaced by the median of the training data. For the eight ratios where at least 5% of firms are affected, I also added the logarithm (base 10) of the large value, because its size still separates the two classes. These rules were fixed before any model was estimated and use no information from the outcome, so they do not cause data leakage. After cleaning, the data contain 124 predictors.
 
 ```{r tbl-cleaning}
 #| tbl-cap: "Cleaning decisions"
@@ -86,9 +94,9 @@ include_graphics(fig("fig04_correlation_heatmap"))
 tab("table04_extreme_flags") |> select(-variable) |> slice_head(n = 10) |> kable(digits = 3)
 ```
 
-<!-- TODO: interpret - profitability (ROA, EPS, net income/assets) and leverage (debt ratio,
-borrowing dependency) separate best, in line with Liang et al. (2016); blocks of near-duplicate
-ratios motivate Lasso; skewness motivates Yeo-Johnson for linear/kernel models. -->
+Figure 2 shows the univariate AUC of each ratio, which is the probability that a randomly chosen bankrupt firm has a higher value than a randomly chosen solvent firm. Values far below 0.5 mean that bankrupt firms have lower values. The strongest single predictors are profitability ratios: persistent earnings per share (AUC 0.11), net income to total assets (0.12) and net profit before tax to paid-in capital (0.12). Retained earnings to total assets, a measure of accumulated profits and one of the original Altman ratios, follows closely. Figure 3 confirms that bankrupt firms have lower values on all of these ratios. This pattern agrees with @liang2016.
+
+Figure 4 shows a second feature of the data. Many ratios measure almost the same thing, for example three versions of return on assets and three versions of net value per share. 28 pairs of ratios have a correlation above 0.95 in absolute value. Such strong correlation makes the coefficients of an unpenalised logistic regression unstable. This motivates the Lasso, which selects a small set of ratios. Several ratios are also strongly skewed, which motivates a Yeo-Johnson transformation for the linear models and the SVM.
 
 # Methods
 
