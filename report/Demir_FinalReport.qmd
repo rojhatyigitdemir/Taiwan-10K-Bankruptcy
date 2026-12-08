@@ -5,7 +5,6 @@ author: "Rojhat Yiğit Demir"
 date: today
 format:
   pdf:
-    toc: true
     number-sections: true
     fig-pos: "H"
     geometry: margin=2.5cm
@@ -24,22 +23,23 @@ library(readr)
 library(knitr)
 tab <- \(name) read_csv(file.path("../output/tables", paste0(name, ".csv")), show_col_types = FALSE)
 fig <- \(name) file.path("../output/figures", paste0(name, ".png"))
+knitr::opts_chunk$set(out.width = "100%", fig.align = "center")
 ```
 
 <!-- Length target: 12-15 pages incl. figures (limit 5-20). Draft due 09.12.2026, final 10.01.2027. -->
 
 # Introduction
 
-Lenders, investors and compliance teams need to know early which of their counterparties may become insolvent. When a firm files for bankruptcy, creditors usually lose a large part of their claim, and the warning signs were often visible in the firm's financial statements years before. Predicting bankruptcy from financial ratios is therefore a classic problem in finance. @altman1968 showed that a linear combination of five ratios separates bankrupt and solvent firms well. His Z-score is still the reference point for linear models in this field.
+Lenders, investors and compliance teams need to know early which of their counterparties may become insolvent. When a firm files for bankruptcy, creditors usually lose a large part of their claim, and the warning signs were often visible in the firm's financial statements years before. Predicting bankruptcy from financial ratios is therefore a classic problem in finance. @altman1968 showed that a linear combination of five ratios separates bankrupt and solvent firms well. His Z-score is still the reference point for linear models in this field. @ohlson1980 replaced discriminant analysis with logistic regression, which gives a probability of bankruptcy and is the second classic benchmark.
 
-Modern machine learning offers more flexible models, such as random forests, gradient boosting and support vector machines. These models can capture non-linear relationships and interactions between ratios. However, bankruptcy data have a special feature: bankrupt firms are rare. In the data used here, only 3.2% of firms went bankrupt. A model that always predicts "solvent" is 97% accurate but useless, because it never detects a bankruptcy. The way we evaluate models therefore matters as much as the choice of model.
+Modern machine learning offers more flexible models, such as random forests, gradient boosting and support vector machines. These models can capture non-linear relationships and interactions between ratios. @barboza2017 compare such methods with traditional models and find that boosting, bagging and random forests predict bankruptcy better, while support vector machines do not. However, bankruptcy data have a special feature: bankrupt firms are rare. In the data used here, only 3.2% of firms went bankrupt. A model that always predicts "solvent" is 97% accurate but useless, because it never detects a bankruptcy. The way we evaluate models therefore matters as much as the choice of model.
 
 This paper asks two research questions:
 
 1. Do flexible non-linear models predict bankruptcy better than linear models in the tradition of @altman1968?
 2. How do the answers change when the rare bankrupt firms are the cases that matter most, that is, when a missed bankruptcy costs much more than a false alarm?
 
-I compare eight models on 6,819 Taiwanese firms. Gradient boosting has the lowest cross-validated expected cost and is chosen as the final model. On the test set it detects 47 of 64 bankrupt firms. Tree-based models rank firms clearly better than linear models, but the differences among the best tree-based models are not statistically significant. The number of bankruptcies detected depends more on the assumed cost of a missed bankruptcy than on the algorithm.
+I compare six models on 6,819 Taiwanese firms. Gradient boosting has the lowest cross-validated expected cost and is chosen as the final model. On the test set it detects 52 of 64 bankrupt firms (81%) and flags about 11% of all firms. The two tree ensembles, boosting and random forest, perform better than the linear models, but they cannot be separated from each other. The number of bankruptcies detected depends strongly on the assumed cost of a missed bankruptcy.
 
 # Data
 
@@ -47,7 +47,7 @@ I compare eight models on 6,819 Taiwanese firms. Gradient boosting has the lowes
 
 I use the Taiwanese Bankruptcy Prediction data set from the UCI Machine Learning Repository [@uci572]. The data were collected from the Taiwan Economic Journal for the years 1999 to 2009. A firm counts as bankrupt according to the business regulations of the Taiwan Stock Exchange. The data contain 6,819 firms, a binary outcome and 95 predictors. The predictors are financial ratios that describe profitability, leverage, liquidity, cash flow, turnover and growth. Most ratios are normalised to the interval from 0 to 1. @liang2016 use data of the same origin and find that solvency and profitability ratios are the most important predictors.
 
-Only 220 firms (3.2%) are bankrupt (Table 1). The data contain no year variable, so it is not possible to train on early years and test on later years. I discuss this limitation in Section 6.
+Only 220 firms (3.2%) are bankrupt (@tbl-outcome). The data contain no year variable, so it is not possible to train on early years and test on later years. I discuss this limitation in the last section.
 
 ```{r tbl-outcome}
 #| tbl-cap: "Distribution of the outcome"
@@ -56,47 +56,43 @@ tab("table01_outcome") |> kable(digits = 3)
 
 ## Data cleaning
 
-The data have no missing values and no duplicated rows. A closer inspection, however, revealed three problems (Table 2). First, the variable *Net Income Flag* has the same value for all firms, so I removed it. Second, two pairs of columns are identical under different names, so I kept one column of each pair.
+The data have no missing values and no duplicated rows. A closer inspection, however, revealed three problems (the full list is in the Appendix). First, the variable *Net Income Flag* has the same value for all firms, so I removed it. Second, two pairs of columns are identical under different names, so I kept one column of each pair.
 
-Third, and most important, 24 ratio columns mix two scales. Most values lie between 0 and 1, but some are between 583,000 and 10^10, and no value lies in between. In *Total Asset Growth Rate*, 88% of firms have such a large value. These values cannot be true ratios, but they are not random either. Firms with a large value in *Total Asset Growth Rate* went bankrupt at a rate of 3.5%, compared to 1.0% for the other firms (Table 4). Deleting these values would therefore remove useful information. I used a two-part encoding instead. For each affected ratio, a binary flag marks the large values. The large value itself is set to missing and later replaced by the median of the training data. For the eight ratios where at least 5% of firms are affected, I also added the logarithm (base 10) of the large value, because its size still separates the two classes. These rules were fixed before any model was estimated and use no information from the outcome, so they do not cause data leakage. After cleaning, the data contain 124 predictors.
+Third, and most important, 24 ratio columns mix two scales. Most values lie between 0 and 1, but some are between 583,000 and 10^10, and no value lies in between. In *Total Asset Growth Rate*, 88% of firms have such a large value. These values cannot be true ratios, but they are not random either. Firms with a large value in *Total Asset Growth Rate* went bankrupt at a rate of 3.5%, compared to 1.0% for the other firms (@tbl-flags). Deleting these values would therefore remove useful information. I used a two-part encoding instead. For each affected ratio, a binary flag marks the large values. The large value itself is set to missing and later replaced by the median of the training data. For the eight ratios where at least 5% of firms are affected, I also added the logarithm (base 10) of the large value, because its size still separates the two classes. These rules were fixed before any model was estimated and use no information from the outcome, so they do not cause data leakage. After cleaning, the data contain 124 predictors.
 
-```{r tbl-cleaning}
-#| tbl-cap: "Cleaning decisions"
-tab("cleaning_log") |> kable()
-```
 
 # Descriptive analysis
 
-```{r fig-outcome}
-#| fig-cap: "Outcome distribution"
-#| out-width: "55%"
-include_graphics(fig("fig01_outcome"))
-```
-
 ```{r fig-univariate}
 #| fig-cap: "Univariate AUC of the 20 most separating ratios"
+#| out-width: "80%"
 include_graphics(fig("fig02_univariate_auc"))
 ```
 
 ```{r fig-boxplots}
 #| fig-cap: "Key ratios by class"
+#| out-width: "85%"
 include_graphics(fig("fig03_key_ratios_boxplots"))
 ```
 
 ```{r fig-correlation}
 #| fig-cap: "Correlation structure of the ratios"
-#| out-width: "75%"
+#| out-width: "55%"
 include_graphics(fig("fig04_correlation_heatmap"))
 ```
 
 ```{r tbl-flags}
 #| tbl-cap: "Extreme-value flags and bankruptcy rates (10 most frequent)"
-tab("table04_extreme_flags") |> select(-variable) |> slice_head(n = 10) |> kable(digits = 3)
+tab("table04_extreme_flags") |> slice_head(n = 10) |>
+  transmute(Ratio = label, `Firms with values > 1` = n_extreme,
+            `Bankrupt (values > 1)` = scales::percent(bankrupt_rate_extreme, 0.1),
+            `Bankrupt (other firms)` = scales::percent(bankrupt_rate_other, 0.1)) |>
+  kable()
 ```
 
-Figure 2 shows the univariate AUC of each ratio, which is the probability that a randomly chosen bankrupt firm has a higher value than a randomly chosen solvent firm. Values far below 0.5 mean that bankrupt firms have lower values. The strongest single predictors are profitability ratios: persistent earnings per share (AUC 0.11), net income to total assets (0.12) and net profit before tax to paid-in capital (0.12). Retained earnings to total assets, a measure of accumulated profits and one of the original Altman ratios, follows closely. Figure 3 confirms that bankrupt firms have lower values on all of these ratios. This pattern agrees with @liang2016.
+@fig-univariate shows the univariate AUC of each ratio, which is the probability that a randomly chosen bankrupt firm has a higher value than a randomly chosen solvent firm. Values far below 0.5 mean that bankrupt firms have lower values. The strongest single predictors are profitability ratios: persistent earnings per share (AUC 0.11), net income to total assets (0.12) and net profit before tax to paid-in capital (0.12). Retained earnings to total assets, a measure of accumulated profits and one of the original Altman ratios, follows closely. @fig-boxplots confirms that bankrupt firms have lower values on all of these ratios. This pattern agrees with @liang2016.
 
-Figure 4 shows a second feature of the data. Many ratios measure almost the same thing, for example three versions of return on assets and three versions of net value per share. 28 pairs of ratios have a correlation above 0.95 in absolute value. Such strong correlation makes the coefficients of an unpenalised logistic regression unstable. This motivates the Lasso, which selects a small set of ratios. Several ratios are also strongly skewed, which motivates a Yeo-Johnson transformation for the linear models and the SVM.
+@fig-correlation shows a second feature of the data. Many ratios measure almost the same thing, for example three versions of return on assets and three versions of net value per share. 28 pairs of ratios have a correlation above 0.95 in absolute value. Such strong correlation makes the coefficients of an unpenalised logistic regression unstable. This motivates the Lasso, which selects a small set of ratios. Several ratios are also strongly skewed, which motivates a Yeo-Johnson transformation for the linear models and the SVM.
 
 # Methods
 
@@ -104,21 +100,18 @@ Figure 4 shows a second feature of the data. Many ratios measure almost the same
 
 I follow the workflow of the course and of @james2021. First, I split the data into a training set (70%) and a test set (30%). The split is stratified by the outcome, so both sets have the same share of bankrupt firms: 4,773 training firms (156 bankrupt) and 2,046 test firms (64 bankrupt). The test set is used only once, at the very end.
 
-All model choices are made with stratified 10-fold cross-validation (CV) on the training set. Every model uses the same ten folds, so differences between models are not caused by different random splits. Each preprocessing step that is estimated from data is part of a `recipes` pipeline and is learned inside each fold. This includes the medians used for imputation, the Yeo-Johnson parameters and the means and standard deviations used for standardisation. The assessment fold therefore never influences its own preprocessing.
+All model choices are made with stratified 10-fold cross-validation (CV) on the training set: the tuning parameters, the decision thresholds and the comparison between models. As in the course lab, the test set is then used only to evaluate the chosen model, not to choose between models. Every model uses the same ten folds, so differences between models are not caused by different random splits. Each preprocessing step that is estimated from data is part of a `recipes` pipeline and is learned inside each fold. This includes the medians used for imputation, the Yeo-Johnson parameters and the means and standard deviations used for standardisation. The assessment fold therefore never influences its own preprocessing.
 
 ## Models
 
-I estimate seven models and compare them with a majority-class baseline that always predicts "solvent". All models are fitted with the `tidymodels` framework.
+I estimate six models and compare them with a majority-class baseline that always predicts "solvent". All models are fitted with the `tidymodels` framework.
 
 - **Logistic regression** models the log-odds of bankruptcy as a linear function of the predictors and is estimated by maximum likelihood. It is the interpretable benchmark in the tradition of Altman's linear approach. Because many ratios are almost identical, I first remove one ratio from each pair with a correlation above 0.9.
 - **Lasso logistic regression** adds the penalty $\lambda \sum_j |\beta_j|$ to the negative log-likelihood. The penalty shrinks coefficients and sets some of them exactly to zero, so the Lasso also selects variables. I choose $\lambda$ from 30 values between $10^{-4}$ and $10^{-0.5}$ with the one-standard-error rule: the largest $\lambda$ whose CV performance is within one standard error of the best.
 - A **classification tree** splits the predictor space into rectangles. I grow a large tree and prune it with cost-complexity pruning. The pruning parameter $\alpha$ is chosen by CV, again with the one-standard-error rule.
 - A **random forest** averages many trees grown on bootstrap samples. At each split, only a random subset of `mtry` predictors is considered, which makes the trees less correlated [@james2021]. I tune `mtry` and the minimum node size.
-- A **balanced random forest** [@chen2004] grows each tree on a bootstrap sample that contains equally many bankrupt and solvent firms. The rare class therefore appears much more often in each tree.
-- **Gradient boosting** (XGBoost) grows small trees one after another, each one fitted to the errors of the previous trees. I tune the number of trees, the tree depth and the learning rate.
+- **Gradient boosting** (XGBoost) grows small trees one after another, each one fitted to the errors of the previous trees. I tune the number of trees (100 to 1,000), the tree depth (2 to 6) and the learning rate (0.01 to 0.1).
 - A **support vector machine** with a radial kernel separates the classes with a flexible boundary. I tune the cost parameter and the kernel width $\sigma$.
-
-Finally, an **ensemble** averages the predicted probabilities of the random forest, boosting and the Lasso. I chose these three members in advance because they come from different model families. The ensemble has no extra parameters.
 
 For tuning I use the cross-validated ROC-AUC, which does not depend on a classification threshold. The tree-based models use the predictors as they are. The Lasso, the logistic regression and the SVM use standardised predictors after a Yeo-Johnson transformation, because these methods are sensitive to the scale and skewness of the predictors.
 
@@ -128,110 +121,127 @@ With 3.2% bankrupt firms, accuracy is not informative: a model that never predic
 
 $$\text{Expected cost} = \frac{10 \cdot FN + 1 \cdot FP}{n}.$$
 
-If the predicted probabilities were perfectly calibrated, the cost-minimising rule would be to flag a firm when its probability of bankruptcy exceeds $1/(1+10) \approx 0.09$ [@elkan2001]. Since the probabilities of flexible models are often not well calibrated, I estimate the threshold from the data instead. For each model, I take its cross-validated (out-of-fold) predictions on the training set and choose the threshold between 0.01 and 0.99 that minimises the expected cost. The test set is not used for this step. Because the 10:1 ratio is an assumption, I repeat the analysis with ratios of 5:1 and 20:1.
+If the predicted probabilities were perfectly calibrated, the cost-minimising rule would be to flag a firm when its probability of bankruptcy exceeds $1/(1+10) \approx 0.09$ [@elkan2001]. Since the probabilities of flexible models are often not well calibrated, I estimate the threshold from the data instead. For each model, I take its cross-validated (out-of-fold) predictions on the training set and choose the threshold that minimises the expected cost, searching from 0.005 to 0.995 in steps of 0.005. The test set is not used for this step. Because the 10:1 ratio is an assumption, I repeat the analysis with ratios of 5:1 and 20:1.
 
-I do not resample the data in the main analysis. Resampling methods such as SMOTE change the class balance of the training data and distort the predicted probabilities, while moving the threshold reaches the same goal without this side effect [@elkan2001; @goorbergh2022]. As a robustness check, I apply SMOTE and down-sampling to the random forest and to boosting, but only inside the training part of each fold. The assessment folds keep the true share of bankrupt firms.
+I do not resample the data in the main analysis. Resampling methods such as SMOTE change the class balance of the training data and distort the predicted probabilities, while moving the threshold reaches the same goal without this side effect [@elkan2001; @goorbergh2022]. As a robustness check (Appendix), I apply SMOTE and down-sampling to the random forest and to boosting, but only inside the training part of each fold. The assessment folds keep the true share of bankrupt firms.
 
 **Final model.** Before using the test set, I fixed one rule for choosing the final model: the model with the lowest cross-validated expected cost at its own threshold.
 
 ## Evaluation
 
-For each model I report the following measures:
+In cross-validation, I compare all models by their mean expected cost, ROC-AUC and PR-AUC over the ten folds, with standard errors. For the final model on the test set, I report the following measures:
 
 - recall (the share of bankrupt firms that are detected);
 - precision (the share of flagged firms that really go bankrupt);
 - specificity;
 - the expected cost;
-- the area under the ROC curve (ROC-AUC).
+- the area under the ROC curve (ROC-AUC);
+- the Brier score, the mean squared difference between the predicted probability and the outcome.
 
 With strong class imbalance the ROC curve can look good even when many flagged firms are false alarms. I therefore also report the area under the precision-recall curve (PR-AUC), which is more informative in this setting [@saito2015]. A model without skill has a PR-AUC equal to the share of bankrupt firms (0.03). Finally, I report the share of bankrupt firms among the 10% of firms with the highest predicted risk. This measure answers a practical question: if a credit team can only review one firm in ten, how many future bankruptcies are on its list?
 
-The test set contains only 64 bankrupt firms, so test results are uncertain. I quantify this uncertainty with 2,000 stratified bootstrap samples of the test set, which resample bankrupt and solvent firms separately. For each sample, I recompute all measures with the thresholds fixed. I report 95% percentile intervals and paired differences between the final model and every other model.
+Because the decision rule uses predicted probabilities, I also check whether these probabilities are correct on average. I sort the test firms into ten equal groups by predicted probability and compare the mean prediction with the observed share of bankruptcies in each group (a calibration plot). A model that always predicts the base rate $p$ has a Brier score of $p(1-p)$, which serves as a reference.
+
+The test set contains only 64 bankrupt firms, so test results are uncertain. I quantify this uncertainty with 2,000 stratified bootstrap samples of the test set, which resample bankrupt and solvent firms separately. For each sample, I recompute all measures with the threshold fixed, and I report 95% percentile intervals.
 
 # Results
 
-## Cross-validation
+## Model comparison (cross-validation)
 
-```{r tbl-cv}
-#| tbl-cap: "Cross-validated performance on the training set (mean and standard error)"
-tab("table05_cv_summary") |>
-  select(label, mean_roc_auc, std_err_roc_auc, mean_pr_auc, mean_mn_log_loss, hyperparameters) |>
+@fig-cv-comparison and @tbl-cv-comparison compare the models on the training data. Gradient boosting has the lowest expected cost (0.136 per firm) and the highest PR-AUC (0.45), and it detects 83% of the bankrupt firms in cross-validation. The random forest follows closely, with an expected cost of 0.140. The difference between the two is far smaller than one standard error (about 0.018), so the data cannot separate them. Both tree ensembles are clearly better than logistic regression (0.168), the SVM (0.175), the Lasso (0.186) and the single tree (0.199). All models are much better than the baseline, which flags no firm and has an expected cost of 0.327.
+
+The ranking by ROC-AUC is less clear. The Lasso reaches a ROC-AUC of 0.92, close to the random forest, but its PR-AUC is much lower (0.33 against 0.43). The two measures differ because the ROC curve is dominated by the large number of solvent firms, while the precision-recall curve focuses on the few firms with the highest predicted risk [@saito2015]. This is exactly the region that matters for a lender.
+
+For boosting, cross-validation selected 600 trees of depth 4 with a learning rate of 0.01. The learning rate lies at the lower end of the grid, but a smaller learning rate is mainly balanced by more trees, and the number of trees lies inside the grid. The cost curves in @fig-cost-curves show that the cost-minimising thresholds are low (0.045 for boosting and 0.135 for the random forest) and that the curves are flat near their minimum.
+
+By the rule fixed in advance, gradient boosting is the final model.
+
+```{r fig-cv-comparison}
+#| fig-cap: "Cross-validated expected cost and PR-AUC of all models (mean and one standard error over 10 folds)"
+include_graphics(fig("fig06_cv_comparison"))
+```
+
+```{r tbl-cv-comparison}
+#| tbl-cap: "Cross-validated comparison at each model's cost-based threshold (mean over 10 folds; SE = standard error)"
+tab("table06b_cv_comparison") |>
+  transmute(Model = label, Threshold = threshold,
+            `Exp. cost` = exp_cost_mean, `SE` = exp_cost_se,
+            Recall = recall_mean, Precision = precision_mean,
+            `ROC-AUC` = mean_roc_auc, `PR-AUC` = mean_pr_auc, Brier = mean_brier_class) |>
   kable(digits = 3)
 ```
 
-## Decision metrics and the final model
-
-```{r tbl-cv-decision}
-#| tbl-cap: "Cross-validated decision metrics at each model's cost-based threshold (mean over 10 folds)"
-tab("table06b_cv_decision_metrics") |>
-  select(label, threshold, exp_cost_mean, exp_cost_se, recall_mean, precision_mean, recall_at_10pct_mean) |>
-  kable(digits = 3)
+```{r fig-cost-curves}
+#| fig-cap: "Expected cost per firm by threshold (out-of-fold predictions on the training set)"
+#| out-width: "70%"
+include_graphics(fig("fig06b_cost_curves"))
 ```
 
-The final model, chosen by this table before the test set was used, is
-**`r readLines("../output/tables/final_model.txt")`**.
+## The final model on the test set
 
-## Does resampling help?
+The final model, chosen by cross-validation before the test set was used, is **`r readLines("../output/tables/final_model.txt")`**.
 
-```{r tbl-imbalance}
-#| tbl-cap: "Resampling inside the training folds (cross-validated)"
-tab("table12_imbalance_experiments") |>
-  select(label, method, exp_cost_mean, exp_cost_se, recall_mean, recall_at_10pct_mean, pr_auc_mean) |>
-  kable(digits = 3)
+@tbl-test-final reports the result of this single test-set evaluation. At its threshold of 0.045, the model detects 52 of the 64 bankrupt firms (recall 0.81, 95% interval 0.72 to 0.91). To do so it flags 235 of the 2,046 test firms, so about one flagged firm in five really goes bankrupt (precision 0.22). Put differently, a credit team that reviews about 11% of its counterparties would find four out of five future bankruptcies. The ROC-AUC is 0.94 and the PR-AUC is 0.46, far above the no-skill level of 0.03. The expected cost on the test set (0.148) is close to the cross-validated estimate (0.136), so the cross-validation was not noticeably optimistic.
+
+The calibration plot (@fig-calibration) shows that the predicted probabilities are reasonable on average. In the group with the highest predictions, the model predicts 24% and 23% of firms went bankrupt. In the second-highest group, however, the model predicts 3% while 6% went bankrupt. The model therefore underestimates the risk of moderately risky firms. This explains why the cost-minimising threshold (0.045) is lower than the theoretical value of 0.09 for perfectly calibrated probabilities. The Brier score of 0.022 is clearly better than the 0.030 of a model that always predicts the base rate.
+
+@tbl-cost-ratio shows how strongly the decision depends on the cost ratio. With a ratio of 5:1, the model detects only 36 bankruptcies with 63 false alarms. With 10:1 it detects 52, and with 20:1 it detects 54, at the price of 196 false alarms.
+
+```{r tbl-test-final}
+#| tbl-cap: "Final model on the test set, with 95% stratified bootstrap intervals (2,000 resamples)"
+tab("table09_final_model_bootstrap_ci") |> kable(digits = 3)
 ```
 
-## Test set
-
-```{r tbl-test}
-#| tbl-cap: "Test-set performance at the cost-based threshold"
-tab("table07_test_metrics") |>
-  select(label, final, threshold, fn, fp, recall, precision, roc_auc, pr_auc, recall_at_10pct, exp_cost) |>
-  kable(digits = 3)
-```
-
-```{r fig-curves}
-#| fig-cap: "ROC and precision-recall curves on the test set"
+```{r}
+#| label: fig-curves
+#| fig-cap: "ROC and precision-recall curves of the final model (test set)"
+#| fig-subcap: ["ROC curve", "Precision-recall curve"]
 #| layout-ncol: 2
-include_graphics(c(fig("fig07a_roc_test"), fig("fig07b_pr_test")))
+include_graphics(fig("fig07a_roc_test"))
+include_graphics(fig("fig07b_pr_test"))
 ```
 
-## How reliable are the differences?
-
-```{r fig-boot}
-#| fig-cap: "95% bootstrap intervals of the test-set metrics"
-include_graphics(fig("fig08_bootstrap_ci"))
+```{r fig-calibration}
+#| fig-cap: "Calibration of the final model on the test set"
+#| out-width: "50%"
+include_graphics(fig("fig08_calibration_final"))
 ```
 
-```{r tbl-diff}
-#| tbl-cap: "Paired bootstrap differences against the reference model"
-tab("table10_bootstrap_differences") |>
-  filter(metric %in% c("roc_auc", "pr_auc", "recall", "recall_at_10pct", "exp_cost")) |>
-  kable(digits = 3)
+```{r tbl-cost-ratio}
+#| tbl-cap: "Final model on the test set at three cost ratios (thresholds chosen on the training data)"
+tab("table08b_cost_ratio_final_test") |> kable(digits = 3)
 ```
 
 ## What drives the predictions?
 
-```{r fig-lasso}
-#| fig-cap: "Lasso coefficients"
-include_graphics(fig("fig09_lasso_coefficients"))
+The tree ensembles rely mostly on growth (net value growth rate), profitability (persistent earnings per share), leverage (borrowing dependency, the interest rate on debt, the degree of financial leverage) and liquidity (quick ratio) (@fig-importance). The Lasso, under the one-standard-error rule, keeps only two ratios: net income to total assets and net worth to total assets (@fig-lasso). Both have negative effects on the probability of bankruptcy, and they correspond to the profitability and solvency dimensions of @altman1968. With these two ratios alone, the Lasso reaches a cross-validated ROC-AUC of 0.92.
+
+```{r}
+#| label: fig-importance
+#| fig-cap: "Variable importance of the tree ensembles"
+#| fig-subcap: ["Random forest (permutation)", "Gradient boosting (gain)"]
+#| layout-ncol: 2
+include_graphics(fig("fig10_rf_importance"))
+include_graphics(fig("fig10b_boost_importance"))
 ```
 
-```{r fig-rf}
-#| fig-cap: "Variable importance: random forest (permutation) and boosting (gain)"
-#| layout-ncol: 2
-include_graphics(c(fig("fig10_rf_importance"), fig("fig10b_boost_importance")))
+```{r fig-lasso}
+#| fig-cap: "Ratios selected by the Lasso (one-standard-error rule)"
+#| out-width: "60%"
+include_graphics(fig("fig09_lasso_coefficients"))
 ```
 
 # Discussion and limitations
 
-<!-- TODO: answer RQ1 (non-linear vs linear) and RQ2 (rare class) using the CIs;
-the threshold trade-off in business terms (per 1,000 firms: how many bankruptcies caught,
-how many false alarms); limitations: no time dimension (look-ahead risk), one market and period,
-cost ratio is an assumption, mixed-scale values are a data-quality issue we cannot verify. -->
+**RQ1: Do flexible models predict better?** Yes, but not all of them. The two tree ensembles have a lower expected cost and a higher PR-AUC than logistic regression and the Lasso. For the expected cost, the difference is larger than one standard error. The SVM, also a flexible model, is not better than the linear models, and a single tree is the weakest model. This pattern agrees with @barboza2017, who find that boosting and random forests improve bankruptcy prediction while SVMs do not. The advantage of the ensembles lies mainly among the riskiest firms, which is visible in the PR-AUC but hardly in the ROC-AUC. Between boosting and the random forest, the data cannot pick a winner.
+
+**RQ2: What changes when bankrupt firms matter most?** Three things. First, accuracy and ROC-AUC alone are misleading, and expected cost and PR-AUC give a clearer picture. Second, the cost ratio drives the decision: for the final model, moving from 5:1 to 10:1 raises the number of detected bankruptcies from 36 to 52. The choice of the cost ratio is therefore a business decision that matters at least as much as the choice of the algorithm. Third, resampling the training data with SMOTE or down-sampling does not lower the expected cost beyond the effect of the threshold (Appendix). It mainly shifts the predicted probabilities upwards. This supports @elkan2001 and @goorbergh2022: with a cost-based threshold, the original class balance can be kept.
+
+**Limitations.** The study has four main limitations. First, the data contain no year variable. Firms from 1999 to 2009 are mixed in the training and the test set, so the model may learn patterns from years that lie after the years it predicts. A real early-warning system must be tested out of time, on later years than those used for training. Second, the results come from one market and one period, and it is an open question whether they transfer to other countries. Third, the cost ratio of 10:1 is an assumption; in practice it should follow from the exposure and the expected loss given default. The sensitivity analysis shows how strongly the number of detected bankruptcies depends on this choice. Fourth, the origin of the very large ratio values is unknown. The two-part encoding uses them in a transparent way, but it cannot correct an error in the source data. Finally, with only 64 bankrupt firms in the test set, the test results carry considerable uncertainty, as the bootstrap intervals show.
 
 # Conclusion
 
-<!-- TODO: 1 paragraph. -->
+This paper compared six supervised learning models for predicting the bankruptcy of Taiwanese firms from financial ratios. Because only 3.2% of firms go bankrupt, I evaluated the models by the expected cost of their decisions and not by accuracy. Gradient boosting, chosen by cross-validation, detects 81% of the bankrupt firms in the test set while flagging about 11% of all firms. Tree ensembles clearly outperform linear models, but much of the signal is already contained in a few profitability and solvency ratios, as Altman suggested in 1968. The next step is to test the model out of time and on other markets.
 
 # References {.unnumbered}
 
@@ -240,7 +250,47 @@ cost ratio is an assumption, mixed-scale values are a data-quality issue we cann
 
 # Appendix {.unnumbered}
 
-```{r tbl-desc-all}
-#| tbl-cap: "Descriptive statistics of all ratios (sorted by univariate separation)"
-tab("table02_descriptives_all") |> select(label, median_bankrupt, median_solvent, auc) |> kable(digits = 3)
+## Cleaning decisions
+
+Dropped columns: `net_income_flag` (constant), `current_liability_to_liability` (identical to `current_liabilities_liability`) and `current_liability_to_equity` (identical to `current_liabilities_equity`).
+
+```{r tbl-cleaning}
+#| tbl-cap: "Ratios with values above 1 (two-part encoding)"
+tab("cleaning_log") |>
+  filter(grepl("extreme", step)) |>
+  transmute(Ratio = variable,
+            `Values > 1` = sub(";.*", "", detail),
+            `Log magnitude added` = if_else(grepl("log10", detail), "yes", "no")) |>
+  kable()
+```
+
+## Robustness: resampling inside the training folds
+
+The table compares the random forest and boosting with and without resampling inside the training folds. Down-sampling lowers the expected cost of boosting from 0.136 to 0.133, and SMOTE lowers that of the random forest from 0.140 to 0.131. Both changes are smaller than one standard error (about 0.013 to 0.018), so neither is a reliable improvement. The main effect of resampling is on the threshold: after down-sampling, boosting needs a threshold of 0.30 instead of 0.045, because its predicted probabilities are inflated.
+
+```{r tbl-imbalance}
+#| tbl-cap: "Resampling inside the training folds (cross-validated, mean and standard error)"
+tab("table12_imbalance_experiments") |>
+  transmute(Model = label, Resampling = method, Threshold = threshold,
+            `Exp. cost` = exp_cost_mean, SE = exp_cost_se,
+            Recall = recall_mean, `PR-AUC` = pr_auc_mean) |>
+  kable(digits = 3)
+```
+
+```{r fig-imbalance}
+#| fig-cap: "Expected cost with and without resampling"
+#| out-width: "80%"
+include_graphics(fig("fig12_imbalance_experiments"))
+```
+
+## Test-set results of all models (for information only)
+
+These results were **not** used to choose the final model.
+
+```{r tbl-test-all}
+#| tbl-cap: "All models on the test set at their cost-based thresholds"
+tab("table07b_test_all_models_appendix") |>
+  transmute(Model = label, Threshold = threshold, Caught = 64 - fn, `False alarms` = fp,
+            Recall = recall, Precision = precision, `ROC-AUC` = roc_auc, `PR-AUC` = pr_auc) |>
+  kable(digits = 3)
 ```

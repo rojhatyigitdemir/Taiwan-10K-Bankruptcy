@@ -141,14 +141,13 @@ prevalence <- mean(fp_test$truth == "bankrupt")
 p_roc <- roc_curve(fp_test, truth, .pred_bankrupt) |>
   ggplot(aes(1 - specificity, sensitivity)) +
   geom_path(color = CLASS_COLORS[["bankrupt"]]) + geom_abline(linetype = "dashed") + coord_equal() +
-  labs(title = paste("ROC curve:", MODEL_LABELS[[FINAL_MODEL]], "(test set)"),
-       x = "False positive rate", y = "Recall")
+  labs(title = "ROC curve (test set)", x = "False positive rate", y = "Recall")
 p_pr <- pr_curve(fp_test, truth, .pred_bankrupt) |>
   ggplot(aes(recall, precision)) +
   geom_path(color = CLASS_COLORS[["bankrupt"]]) +
   geom_hline(yintercept = prevalence, linetype = "dashed") +
-  labs(title = paste("Precision-recall curve:", MODEL_LABELS[[FINAL_MODEL]], "(test set)"),
-       subtitle = "Dashed line: share of bankrupt firms (no-skill level)",
+  labs(title = "Precision-recall curve (test set)",
+       subtitle = "Dashed line: share of bankrupt firms",
        x = "Recall", y = "Precision")
 save_fig(p_roc, paste0("fig07a_roc_test", SUFFIX), width = 5.5, height = 5.5)
 save_fig(p_pr, paste0("fig07b_pr_test", SUFFIX), width = 6, height = 5)

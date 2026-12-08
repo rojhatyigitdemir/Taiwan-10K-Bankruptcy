@@ -13,3 +13,6 @@ report/*_files/
 report/.quarto/
 slides/*_files/
 slides/.quarto/
+report/*.pdf
+report/*.tex
+slides/*.html
