@@ -4,7 +4,7 @@ Rojhat Yiğit Demir · Supervised Machine Learning (Dr. Massimo Mannino) · Univ
 
 ## Summary
 
-This project predicts which listed Taiwanese firms will go bankrupt, using 95 financial ratios. Only 220 of 6,819 firms (3.2%) went bankrupt, so accuracy is not a useful measure: a model that predicts "solvent" for every firm is 97% accurate and catches no bankruptcies. I therefore compare the models by how many bankruptcies they catch and how many false alarms they produce.
+This project predicts which listed Taiwanese firms will go bankrupt, using 95 financial ratios. Only 220 of 6,819 firm records (3.2%) are bankruptcies, so accuracy is not a useful measure: a model that predicts "solvent" for every firm is 97% accurate and catches no bankruptcies. I therefore compare the models by how many bankruptcies they catch and how many false alarms they produce.
 
 Main results on the test set:
 
@@ -20,7 +20,7 @@ Main results on the test set:
 
 ## Data
 
-The data come from the [UCI Machine Learning Repository](https://doi.org/10.24432/C5004D) (ID 572, CC BY 4.0). They cover Taiwanese firms from 1999 to 2009, and bankruptcy is defined by the rules of the Taiwan Stock Exchange. The data have no year variable, so a time-based split is not possible.
+The data come from the [UCI Machine Learning Repository](https://doi.org/10.24432/C5004D) (ID 572, CC BY 4.0). They cover Taiwanese firms from 1999 to 2009, and bankruptcy is defined by the rules of the Taiwan Stock Exchange. The data have no year variable and no firm identifier, so a time-based or firm-based split is not possible. With about 620 records per year, close to the number of listed firms, a record is most likely one firm in one year.
 
 **Data cleaning.** I removed one constant column and two duplicated columns. I also found a scale problem: 24 ratio columns contain values between 0 and 1, but also values between 583,000 and 10¹⁰. These large values are linked to bankruptcy, so I did not delete them. For each affected ratio I created a flag for the large values. I set the large values to missing and filled them with the training median. Where at least 5% of firms were affected, I also added the logarithm of the large value.
 

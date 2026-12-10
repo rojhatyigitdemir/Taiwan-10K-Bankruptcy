@@ -67,11 +67,10 @@ include_graphics(fig("fig04_correlation_heatmap"))
 <!-- [1.5 min] Diagram: 70/30 stratified split -> 10-fold CV on training -> threshold on
 out-of-fold predictions -> one evaluation on the test set. Everything learned inside the folds. -->
 
-## Seven models, an ensemble and a baseline
+## Six models and a baseline
 
-<!-- [1.5 min] One line each + what is tuned: logit, Lasso, tree, random forest, balanced RF,
-XGBoost (as in Lab 3), SVM; ensemble = average of RF, boosting and Lasso. Final-model rule fixed
-in advance: lowest cross-validated expected cost. -->
+<!-- [1.5 min] One line each + what is tuned: logit, Lasso, tree, random forest, XGBoost (as in
+Lab 3), SVM. Final-model rule fixed in advance: lowest cross-validated expected cost. -->
 
 ## Accuracy is the wrong yardstick
 
@@ -80,40 +79,36 @@ training data only. -->
 
 ```{r}
 #| out-width: "70%"
-include_graphics(fig("fig06_cost_curves"))
+include_graphics(fig("fig06b_cost_curves"))
 ```
 
-## Cross-validation results
+## Model comparison (cross-validation)
 
 ```{r}
-tab("table05_cv_summary") |> select(label, mean_roc_auc, std_err_roc_auc, mean_pr_auc) |> kable(digits = 3)
+#| out-width: "90%"
+include_graphics(fig("fig06_cv_comparison"))
 ```
 
-## Can we catch more bankruptcies?
+<!-- [2 min] Tree ensembles vs linear models; overlap of the error bars; the selection rule. -->
+
+## The final model on the test set
 
 ```{r}
-tab("table12_imbalance_experiments") |> select(label, method, exp_cost_mean, recall_mean, recall_at_10pct_mean) |>
+tab("table09_final_model_bootstrap_ci") |> kable(digits = 3)
+```
+
+<!-- [2 min] Business terms: of 64 bankrupt test firms, how many are caught and how many false
+alarms that costs. Calibration in one sentence. -->
+
+## Does resampling help?
+
+```{r}
+tab("table12_imbalance_experiments") |> select(label, method, exp_cost_mean, recall_mean) |>
   kable(digits = 3)
 ```
 
-<!-- [1.5 min] Balanced bootstrap, SMOTE and down-sampling inside the folds vs. simply moving the
-threshold. Link to van den Goorbergh et al. (2022). -->
-
-## Test-set results
-
-```{r}
-tab("table07_test_metrics") |> select(label, final, fn, fp, recall, precision, recall_at_10pct, roc_auc) |> kable(digits = 3)
-```
-
-<!-- [2 min] Translate into business terms: of 64 bankrupt test firms, how many are caught,
-and how many false alarms does that cost? -->
-
-## Are the differences real?
-
-```{r}
-#| out-width: "85%"
-include_graphics(fig("fig08_bootstrap_ci"))
-```
+<!-- [1 min] SMOTE / down-sampling inside the folds vs. moving the threshold; Elkan (2001),
+van den Goorbergh et al. (2022). -->
 
 ## What drives the predictions?
 
