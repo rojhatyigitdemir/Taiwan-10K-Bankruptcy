@@ -8,7 +8,7 @@
 # =====================================================================
 scripts <- c("R/01_load_clean.R", "R/02_eda.R", "R/03_split_recipes.R",
              "R/04_models_cv.R", "R/05_threshold_test.R", "R/06_bootstrap_interpret.R",
-             "R/07_imbalance_experiments.R", "R/08_near_duplicate_check.R")
+             "R/07_imbalance_experiments.R", "R/08_near_duplicate_check.R", "R/09_paired_comparison.R")
 rscript <- file.path(R.home("bin"), "Rscript")
 for (f in scripts) {
   t0 <- Sys.time()

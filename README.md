@@ -89,7 +89,7 @@ source("run_all.R")
 The full analysis takes about 30 to 60 minutes. Missing packages are installed automatically. Figures are saved in `output/figures/` and tables in `output/tables/`.
 
 ```text
-R/            analysis scripts (01 cleaning to 07 resampling experiments)
+R/            analysis scripts (01 cleaning to 09 paired fold comparison)
 data/raw/     UCI data (unchanged)
 output/       figures and tables
 report/       report (Quarto)
